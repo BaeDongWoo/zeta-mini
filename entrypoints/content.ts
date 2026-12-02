@@ -1,11 +1,7 @@
 export default defineContentScript({
     matches: ['https://zeta-ai.io/*'],
 
-    main() {
-        const isChatRoom = /^\/ko\/rooms\/[^/]+\/?$/.test(window.location.pathname);
-
-        if (!isChatRoom) return;
-
+    main(ctx) {
         const button = document.createElement('button');
 
         button.textContent = 'PiP 테스트';
@@ -49,6 +45,18 @@ export default defineContentScript({
             }
         });
 
-        document.body.appendChild(button);
+        const updateButtonVisibility = () => {
+            const isRoomsPage = /^\/ko\/rooms(?:\/|$)/.test(window.location.pathname);
+
+            if (isRoomsPage && !button.isConnected) {
+                document.body.appendChild(button);
+            } else if (!isRoomsPage) {
+                button.remove();
+            }
+        };
+
+        updateButtonVisibility();
+        ctx.addEventListener(window, 'wxt:locationchange', updateButtonVisibility);
+        ctx.onInvalidated(() => button.remove());
     },
 });
