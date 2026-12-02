@@ -45,8 +45,8 @@ export default defineContentScript({
             }
         });
 
-        const updateButtonVisibility = () => {
-            const isRoomsPage = /^\/ko\/rooms(?:\/|$)/.test(window.location.pathname);
+        const updateButtonVisibility = (pathname: string) => {
+            const isRoomsPage = /^\/ko\/rooms(?:\/|$)/.test(pathname);
 
             if (isRoomsPage && !button.isConnected) {
                 document.body.appendChild(button);
@@ -55,8 +55,10 @@ export default defineContentScript({
             }
         };
 
-        updateButtonVisibility();
-        ctx.addEventListener(window, 'wxt:locationchange', updateButtonVisibility);
+        updateButtonVisibility(window.location.pathname);
+        ctx.addEventListener(window, 'wxt:locationchange', ({ newUrl }) => {
+            updateButtonVisibility(newUrl.pathname);
+        });
         ctx.onInvalidated(() => button.remove());
     },
 });
