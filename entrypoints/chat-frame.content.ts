@@ -1,9 +1,49 @@
+import { watchPipNavigation } from '../utils/pip-navigation';
+
 export default defineContentScript({
     matches: ['https://frame.pingpong.ai/v1/index.html*'],
     allFrames: true,
 
     main(ctx) {
         if (window === window.top || !Array.from(location.ancestorOrigins).includes('https://zeta-ai.io')) return;
+
+        const onOriginalProfileRequest = (event: MessageEvent) => {
+            if (location.ancestorOrigins.length !== 1 || event.origin !== 'https://zeta-ai.io' ||
+                event.source !== window.parent || event.data?.type !== 'zeta-mini:open-plot-profile') return;
+            document.querySelector<HTMLButtonElement>('button[data-testid="chat-header-profile"]')?.click();
+        };
+        window.addEventListener('message', onOriginalProfileRequest);
+        ctx.onInvalidated(() => window.removeEventListener('message', onOriginalProfileRequest));
+
+        if (location.ancestorOrigins.length > 1) {
+            let stopWatching: (() => void) | undefined;
+            const onPipConfirmation = (event: MessageEvent) => {
+                if (event.origin !== 'https://zeta-ai.io' || event.source !== window.parent ||
+                    event.data?.type !== 'zeta-mini:pip-navigation-enabled' || stopWatching) return;
+                stopWatching = watchPipNavigation('채팅 iframe', (url) => {
+                    window.parent.postMessage({ type: 'zeta-mini:pip-navigation-intent', url }, 'https://zeta-ai.io');
+                });
+                const onProfileClick = (clickEvent: MouseEvent) => {
+                    if (!(clickEvent.target instanceof Element) ||
+                        !clickEvent.target.closest('button[data-testid="chat-header-profile"]')) return;
+                    clickEvent.preventDefault();
+                    clickEvent.stopImmediatePropagation();
+                    window.parent.postMessage({ type: 'zeta-mini:pip-plot-profile-intent' }, 'https://zeta-ai.io');
+                };
+                window.addEventListener('click', onProfileClick, true);
+                ctx.onInvalidated(() => window.removeEventListener('click', onProfileClick, true));
+                clearInterval(checkInterval);
+            };
+            window.addEventListener('message', onPipConfirmation);
+            const checkForPip = () => window.parent.postMessage({ type: 'zeta-mini:pip-navigation-check' }, 'https://zeta-ai.io');
+            checkForPip();
+            const checkInterval = ctx.setInterval(checkForPip, 1000);
+            ctx.setTimeout(() => clearInterval(checkInterval), 10000);
+            ctx.onInvalidated(() => {
+                stopWatching?.();
+                window.removeEventListener('message', onPipConfirmation);
+            });
+        }
 
         const onMessage = (message: { type?: string }, _sender: unknown, sendResponse: (response: unknown) => void) => {
             if (message?.type !== 'zeta-mini:read-chat-frame') return;

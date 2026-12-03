@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import { showMiniOverlay } from '../utils/mini-overlay';
 
 export default defineContentScript({
     matches: ['https://zeta-ai.io/*'],
@@ -51,13 +52,83 @@ export default defineContentScript({
                     return;
                 }
                 pipWindow = openedWindow;
+                const removeOverlay = showMiniOverlay(openedWindow);
+                openedWindow.addEventListener('pagehide', removeOverlay, { once: true });
                 const pageFrame = openedWindow.document.createElement('iframe');
                 pageFrame.title = '제타 채팅방 전체 페이지 테스트';
+                pageFrame.name = 'zeta-mini-pip-page';
                 pageFrame.src = roomUrl.href;
                 Object.assign(openedWindow.document.documentElement.style, { height: '100%' });
                 Object.assign(openedWindow.document.body.style, { height: '100%', margin: '0', overflow: 'hidden' });
                 Object.assign(pageFrame.style, { width: '100%', height: '100%', border: '0' });
+                const pipDocument = openedWindow.document;
+                let promptOpen = false;
+                const onNavigationIntent = (event: MessageEvent) => {
+                    if (event.origin !== 'https://zeta-ai.io' || event.source !== pageFrame.contentWindow || promptOpen) return;
+                    const isPlotProfile = event.data?.type === 'zeta-mini:pip-plot-profile-intent';
+                    if (!isPlotProfile && (event.data?.type !== 'zeta-mini:pip-navigation-intent' || typeof event.data.url !== 'string')) return;
+
+                    let destination: URL | undefined;
+                    if (!isPlotProfile) {
+                        try {
+                            destination = new URL(event.data.url);
+                        } catch {
+                            return;
+                        }
+                        if (destination.origin !== 'https://zeta-ai.io' || destination.username || destination.password) return;
+                    }
+
+                    const dialog = pipDocument.createElement('dialog');
+                    const title = pipDocument.createElement('h2');
+                    const description = pipDocument.createElement('p');
+                    const actions = pipDocument.createElement('div');
+                    const cancel = pipDocument.createElement('button');
+                    const confirm = pipDocument.createElement('button');
+                    title.textContent = '미니 채팅을 종료할까요?';
+                    description.textContent = '다른 페이지로 이동하면 미니 채팅이 종료돼요.';
+                    cancel.textContent = '계속 대화하기';
+                    confirm.textContent = '이동하기';
+                    Object.assign(dialog.style, { maxWidth: 'calc(100% - 48px)', border: '1px solid #686475', borderRadius: '16px', padding: '20px', background: '#27262f', color: '#fff', fontFamily: 'sans-serif' });
+                    Object.assign(actions.style, { display: 'flex', justifyContent: 'flex-end', gap: '8px' });
+                    for (const button of [cancel, confirm]) Object.assign(button.style, { padding: '8px 16px', border: '0', borderRadius: '8px', cursor: 'pointer' });
+                    Object.assign(confirm.style, { background: '#8972ba', color: '#fff' });
+                    actions.append(cancel, confirm);
+                    dialog.append(title, description, actions);
+                    const dismiss = () => {
+                        dialog.remove();
+                        promptOpen = false;
+                    };
+                    cancel.addEventListener('click', dismiss);
+                    dialog.addEventListener('cancel', (cancelEvent) => {
+                        cancelEvent.preventDefault();
+                        dismiss();
+                    });
+                    confirm.addEventListener('click', () => {
+                        dismiss();
+                        if (!openedWindow || openedWindow.closed || pipWindow !== openedWindow || window.location.pathname !== roomUrl.pathname) return;
+                        const frames = document.querySelectorAll<HTMLIFrameElement>('iframe[title="scene"]');
+                        const originalFrame = frames.length === 1 ? frames.item(0) : null;
+                        if (isPlotProfile && (!originalFrame?.contentWindow || new URL(originalFrame.src).origin !== 'https://frame.pingpong.ai')) {
+                            console.error('[Zeta Mini] 원본 채팅 화면을 찾지 못해 이동하지 않았습니다.');
+                            return;
+                        }
+                        removeOverlay();
+                        openedWindow.close();
+                        if (isPlotProfile) originalFrame?.contentWindow?.postMessage({ type: 'zeta-mini:open-plot-profile' }, 'https://frame.pingpong.ai');
+                        else if (destination) window.location.assign(destination.href);
+                    });
+                    pipDocument.body.appendChild(dialog);
+                    try {
+                        dialog.showModal();
+                        promptOpen = true;
+                    } catch {
+                        dismiss();
+                        console.error('[Zeta Mini] 이동 확인창을 표시하지 못했습니다.');
+                    }
+                };
+                openedWindow.addEventListener('message', onNavigationIntent);
                 openedWindow.addEventListener('pagehide', () => {
+                    openedWindow?.removeEventListener('message', onNavigationIntent);
                     if (pipWindow === openedWindow) pipWindow = null;
                 }, { once: true });
                 openedWindow.document.body.appendChild(pageFrame);
