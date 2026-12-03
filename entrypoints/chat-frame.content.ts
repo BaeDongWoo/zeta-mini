@@ -1,5 +1,5 @@
 import { watchPipNavigation } from '../utils/pip-navigation';
-import { clickChatNavigation, watchChatNavigation } from '../zeta/navigation';
+import { clickChatNavigation, watchChatNavigation, watchRoomConfirmation } from '../zeta/navigation';
 import { MESSAGE_TYPE, isFrameMessage } from '../types/messages';
 import type { FrameMessage } from '../types/messages';
 
@@ -33,7 +33,11 @@ export default defineContentScript({
                 const stopWatchingClicks = watchChatNavigation((action) => {
                     window.parent.postMessage({ type: action === 'plotProfile' ? MESSAGE_TYPE.plotProfileIntent : MESSAGE_TYPE.backIntent } satisfies FrameMessage, 'https://zeta-ai.io');
                 });
+                const stopWatchingLeave = watchRoomConfirmation((action) => {
+                    window.parent.postMessage({ type: action === 'leave' ? MESSAGE_TYPE.leaveConfirmed : MESSAGE_TYPE.restartConfirmed } satisfies FrameMessage, 'https://zeta-ai.io');
+                });
                 ctx.onInvalidated(stopWatchingClicks);
+                ctx.onInvalidated(stopWatchingLeave);
                 clearInterval(checkInterval);
             };
             window.addEventListener('message', onPipConfirmation);

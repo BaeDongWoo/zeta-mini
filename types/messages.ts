@@ -4,6 +4,10 @@ const MESSAGE_TYPE = {
     navigationCheck: 'zeta-mini:pip-navigation-check',
     navigationEnabled: 'zeta-mini:pip-navigation-enabled',
     navigationIntent: 'zeta-mini:pip-navigation-intent',
+    leaveConfirmed: 'zeta-mini:pip-leave-confirmed',
+    restartConfirmed: 'zeta-mini:pip-restart-confirmed',
+    restartNavigation: 'zeta-mini:pip-restart-navigation',
+    leaveNavigation: 'zeta-mini:pip-leave-navigation',
     plotProfileIntent: 'zeta-mini:pip-plot-profile-intent',
     backIntent: 'zeta-mini:pip-back-intent',
     openPlotProfile: 'zeta-mini:open-plot-profile',
@@ -15,6 +19,10 @@ interface CheckActivePipMessage { type: typeof MESSAGE_TYPE.checkActivePip }
 interface NavigationCheckMessage { type: typeof MESSAGE_TYPE.navigationCheck }
 interface NavigationEnabledMessage { type: typeof MESSAGE_TYPE.navigationEnabled }
 interface NavigationIntentMessage { type: typeof MESSAGE_TYPE.navigationIntent; url: string }
+interface LeaveConfirmedMessage { type: typeof MESSAGE_TYPE.leaveConfirmed }
+interface RestartConfirmedMessage { type: typeof MESSAGE_TYPE.restartConfirmed }
+interface RestartNavigationMessage { type: typeof MESSAGE_TYPE.restartNavigation; url: string }
+interface LeaveNavigationMessage { type: typeof MESSAGE_TYPE.leaveNavigation; url: string }
 interface PlotProfileIntentMessage { type: typeof MESSAGE_TYPE.plotProfileIntent }
 interface BackIntentMessage { type: typeof MESSAGE_TYPE.backIntent }
 interface OpenPlotProfileMessage { type: typeof MESSAGE_TYPE.openPlotProfile }
@@ -25,7 +33,7 @@ interface FindActivePipResponse { hasActive: boolean }
 interface FindActivePipError { error: true }
 
 type ExtensionMessage = FindActivePipMessage | CheckActivePipMessage;
-type FrameMessage = NavigationCheckMessage | NavigationEnabledMessage | NavigationIntentMessage |
+type FrameMessage = NavigationCheckMessage | NavigationEnabledMessage | NavigationIntentMessage | LeaveConfirmedMessage | LeaveNavigationMessage | RestartConfirmedMessage | RestartNavigationMessage |
     PlotProfileIntentMessage | BackIntentMessage | OpenPlotProfileMessage | GoBackMessage;
 type FindActivePipResult = FindActivePipResponse | FindActivePipError;
 
@@ -39,6 +47,10 @@ const isFrameMessage = (value: unknown): value is FrameMessage => {
     if (!isRecord(value)) return false;
     switch (value.type) {
         case MESSAGE_TYPE.navigationIntent: return typeof value.url === 'string';
+        case MESSAGE_TYPE.leaveNavigation: return typeof value.url === 'string';
+        case MESSAGE_TYPE.restartNavigation: return typeof value.url === 'string';
+        case MESSAGE_TYPE.leaveConfirmed:
+        case MESSAGE_TYPE.restartConfirmed:
         case MESSAGE_TYPE.navigationCheck:
         case MESSAGE_TYPE.navigationEnabled:
         case MESSAGE_TYPE.plotProfileIntent:

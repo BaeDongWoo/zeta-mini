@@ -50,10 +50,25 @@ const watchBookmarkBack = (onBack: (roomPath: string) => void): (() => void) => 
     return () => window.removeEventListener('click', onClick, true);
 };
 
+const watchRoomConfirmation = (onConfirm: (action: 'leave' | 'restart') => void): (() => void) => {
+    const onClick = (event: MouseEvent) => {
+        if (!event.isTrusted || !(event.target instanceof Element)) return;
+        const button = event.target.closest('button');
+        const dialog = button?.closest('#portal-container > div > div');
+        if (!button || button.disabled || !dialog) return;
+        const title = dialog.querySelector('h5')?.textContent?.trim();
+        const label = button.textContent?.trim();
+        if (title === '선택한 플롯의 대화방에서 나갈까요?' && label === '나가기') onConfirm('leave');
+        else if (title === '대화를 새로 시작할까요?' && label === '확인') onConfirm('restart');
+    };
+    window.addEventListener('click', onClick, true);
+    return () => window.removeEventListener('click', onClick, true);
+};
+
 const clickChatNavigation = (action: ChatNavigationAction): void => {
     const selector = action === 'plotProfile' ? ZETA_SELECTORS.plotProfileButton : ZETA_SELECTORS.backButton;
     document.querySelector<HTMLButtonElement>(selector)?.click();
 };
 
-export { clickChatNavigation, isRoomBookmarksNavigation, watchBookmarkBack, watchChatNavigation };
+export { clickChatNavigation, isRoomBookmarksNavigation, watchBookmarkBack, watchChatNavigation, watchRoomConfirmation };
 export type { ChatNavigationAction };
