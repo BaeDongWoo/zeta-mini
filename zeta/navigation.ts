@@ -2,10 +2,25 @@ import { ZETA_SELECTORS } from './selectors';
 
 type ChatNavigationAction = 'plotProfile' | 'back';
 
+const isRoomBookmarksNavigation = (roomPath: string, current: URL, destination: URL): boolean => {
+    const room = roomPath.match(/^(\/ko\/rooms\/[^/]+)(?:\/bookmarks)?\/?$/)?.[1];
+    if (!room ||
+        current.origin !== 'https://zeta-ai.io' || destination.origin !== current.origin ||
+        destination.username || destination.password) return false;
+
+    const currentPath = current.pathname.replace(/\/$/, '');
+    const destinationPath = destination.pathname.replace(/\/$/, '');
+    const bookmarksPath = `${room}/bookmarks`;
+    return (currentPath === room && destinationPath === bookmarksPath) ||
+        (currentPath === bookmarksPath && destinationPath === room) ||
+        (currentPath === room && destinationPath === room);
+};
+
 const getNavigationAction = (target: EventTarget | null): ChatNavigationAction | null => {
     if (!(target instanceof Element)) return null;
     if (target.closest(ZETA_SELECTORS.plotProfileButton)) return 'plotProfile';
-    if (target.closest(ZETA_SELECTORS.backButton)) return 'back';
+    const backButton = target.closest(ZETA_SELECTORS.backButton);
+    if (backButton?.closest('header')?.querySelector(ZETA_SELECTORS.plotProfileButton)) return 'back';
     return null;
 };
 
@@ -21,10 +36,24 @@ const watchChatNavigation = (onAttempt: (action: ChatNavigationAction) => void):
     return () => window.removeEventListener('click', onClick, true);
 };
 
+const watchBookmarkBack = (onBack: (roomPath: string) => void): (() => void) => {
+    const onClick = (event: MouseEvent) => {
+        const roomPath = location.pathname.match(/^(\/ko\/rooms\/[^/]+)\/bookmarks\/?$/)?.[1];
+        if (!roomPath || !(event.target instanceof Element) ||
+            !event.target.closest(ZETA_SELECTORS.bookmarkBackButton)) return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        onBack(roomPath);
+    };
+    window.addEventListener('click', onClick, true);
+    return () => window.removeEventListener('click', onClick, true);
+};
+
 const clickChatNavigation = (action: ChatNavigationAction): void => {
     const selector = action === 'plotProfile' ? ZETA_SELECTORS.plotProfileButton : ZETA_SELECTORS.backButton;
     document.querySelector<HTMLButtonElement>(selector)?.click();
 };
 
-export { clickChatNavigation, watchChatNavigation };
+export { clickChatNavigation, isRoomBookmarksNavigation, watchBookmarkBack, watchChatNavigation };
 export type { ChatNavigationAction };
