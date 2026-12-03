@@ -22,6 +22,8 @@ export default defineContentScript({
                 sendMove(event.data.url);
             } else if (event.data?.type === 'zeta-mini:pip-plot-profile-intent') {
                 window.parent.postMessage({ type: 'zeta-mini:pip-plot-profile-intent' }, 'https://zeta-ai.io');
+            } else if (event.data?.type === 'zeta-mini:pip-back-intent') {
+                window.parent.postMessage({ type: 'zeta-mini:pip-back-intent' }, 'https://zeta-ai.io');
             }
         };
         window.addEventListener('message', onFrameReady);

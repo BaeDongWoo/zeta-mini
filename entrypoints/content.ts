@@ -130,10 +130,11 @@ export default defineContentScript({
                 const onNavigationIntent = (event: MessageEvent) => {
                     if (event.origin !== 'https://zeta-ai.io' || event.source !== pageFrame.contentWindow || promptOpen) return;
                     const isPlotProfile = event.data?.type === 'zeta-mini:pip-plot-profile-intent';
-                    if (!isPlotProfile && (event.data?.type !== 'zeta-mini:pip-navigation-intent' || typeof event.data.url !== 'string')) return;
+                    const isBack = event.data?.type === 'zeta-mini:pip-back-intent';
+                    if (!isPlotProfile && !isBack && (event.data?.type !== 'zeta-mini:pip-navigation-intent' || typeof event.data.url !== 'string')) return;
 
                     let destination: URL | undefined;
-                    if (!isPlotProfile) {
+                    if (!isPlotProfile && !isBack) {
                         try {
                             destination = new URL(event.data.url);
                         } catch {
@@ -172,7 +173,7 @@ export default defineContentScript({
                         if (!openedWindow || openedWindow.closed || pipWindow !== openedWindow || window.location.pathname !== roomUrl.pathname) return;
                         const frames = document.querySelectorAll<HTMLIFrameElement>('iframe[title="scene"]');
                         const originalFrame = frames.length === 1 ? frames.item(0) : null;
-                        if (isPlotProfile && (!originalFrame?.contentWindow || new URL(originalFrame.src).origin !== 'https://frame.pingpong.ai')) {
+                        if ((isPlotProfile || isBack) && (!originalFrame?.contentWindow || new URL(originalFrame.src).origin !== 'https://frame.pingpong.ai')) {
                             console.error('[Zeta Mini] 원본 채팅 화면을 찾지 못해 이동하지 않았습니다.');
                             return;
                         }
@@ -180,6 +181,7 @@ export default defineContentScript({
                         removeOverlay();
                         openedWindow.close();
                         if (isPlotProfile) originalFrame?.contentWindow?.postMessage({ type: 'zeta-mini:open-plot-profile' }, 'https://frame.pingpong.ai');
+                        else if (isBack) originalFrame?.contentWindow?.postMessage({ type: 'zeta-mini:go-back' }, 'https://frame.pingpong.ai');
                         else if (destination) window.location.assign(destination.href);
                     });
                     pipDocument.body.appendChild(dialog);
