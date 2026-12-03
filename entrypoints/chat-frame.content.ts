@@ -1,4 +1,7 @@
 import { watchPipNavigation } from '../utils/pip-navigation';
+import { clickChatNavigation, watchChatNavigation } from '../zeta/navigation';
+import { MESSAGE_TYPE, isFrameMessage } from '../types/messages';
+import type { FrameMessage } from '../types/messages';
 
 export default defineContentScript({
     matches: ['https://frame.pingpong.ai/v1/index.html*'],
@@ -9,11 +12,11 @@ export default defineContentScript({
 
         const onOriginalNavigationRequest = (event: MessageEvent) => {
             if (location.ancestorOrigins.length !== 1 || event.origin !== 'https://zeta-ai.io' ||
-                event.source !== window.parent) return;
-            if (event.data?.type === 'zeta-mini:open-plot-profile') {
-                document.querySelector<HTMLButtonElement>('button[data-testid="chat-header-profile"]')?.click();
-            } else if (event.data?.type === 'zeta-mini:go-back') {
-                document.querySelector<HTMLButtonElement>('button[aria-label="Go back"]')?.click();
+                event.source !== window.parent || !isFrameMessage(event.data)) return;
+            if (event.data.type === MESSAGE_TYPE.openPlotProfile) {
+                clickChatNavigation('plotProfile');
+            } else if (event.data.type === MESSAGE_TYPE.goBack) {
+                clickChatNavigation('back');
             }
         };
         window.addEventListener('message', onOriginalNavigationRequest);
@@ -23,25 +26,18 @@ export default defineContentScript({
             let stopWatching: (() => void) | undefined;
             const onPipConfirmation = (event: MessageEvent) => {
                 if (event.origin !== 'https://zeta-ai.io' || event.source !== window.parent ||
-                    event.data?.type !== 'zeta-mini:pip-navigation-enabled' || stopWatching) return;
+                    (!isFrameMessage(event.data) || event.data.type !== MESSAGE_TYPE.navigationEnabled) || stopWatching) return;
                 stopWatching = watchPipNavigation('채팅 iframe', (url) => {
-                    window.parent.postMessage({ type: 'zeta-mini:pip-navigation-intent', url }, 'https://zeta-ai.io');
+                    window.parent.postMessage({ type: MESSAGE_TYPE.navigationIntent, url } satisfies FrameMessage, 'https://zeta-ai.io');
                 });
-                const onProfileClick = (clickEvent: MouseEvent) => {
-                    if (!(clickEvent.target instanceof Element)) return;
-                    const isProfile = clickEvent.target.closest('button[data-testid="chat-header-profile"]');
-                    const isBack = clickEvent.target.closest('button[aria-label="Go back"]');
-                    if (!isProfile && !isBack) return;
-                    clickEvent.preventDefault();
-                    clickEvent.stopImmediatePropagation();
-                    window.parent.postMessage({ type: isProfile ? 'zeta-mini:pip-plot-profile-intent' : 'zeta-mini:pip-back-intent' }, 'https://zeta-ai.io');
-                };
-                window.addEventListener('click', onProfileClick, true);
-                ctx.onInvalidated(() => window.removeEventListener('click', onProfileClick, true));
+                const stopWatchingClicks = watchChatNavigation((action) => {
+                    window.parent.postMessage({ type: action === 'plotProfile' ? MESSAGE_TYPE.plotProfileIntent : MESSAGE_TYPE.backIntent } satisfies FrameMessage, 'https://zeta-ai.io');
+                });
+                ctx.onInvalidated(stopWatchingClicks);
                 clearInterval(checkInterval);
             };
             window.addEventListener('message', onPipConfirmation);
-            const checkForPip = () => window.parent.postMessage({ type: 'zeta-mini:pip-navigation-check' }, 'https://zeta-ai.io');
+            const checkForPip = () => window.parent.postMessage({ type: MESSAGE_TYPE.navigationCheck } satisfies FrameMessage, 'https://zeta-ai.io');
             checkForPip();
             const checkInterval = ctx.setInterval(checkForPip, 1000);
             ctx.setTimeout(() => clearInterval(checkInterval), 10000);
@@ -51,23 +47,5 @@ export default defineContentScript({
             });
         }
 
-        const onMessage = (message: { type?: string }, _sender: unknown, sendResponse: (response: unknown) => void) => {
-            if (message?.type !== 'zeta-mini:read-chat-frame') return;
-
-            const chat = document.querySelector('[role="log"][aria-label="Chat messages"]');
-            if (!chat) {
-                sendResponse({ error: '채팅 메시지 영역을 찾지 못했습니다.' });
-                return;
-            }
-
-            const messages = Array.from(chat.querySelectorAll<HTMLElement>('[id^="message-"]'))
-                .map((element) => element.innerText.trim())
-                .filter(Boolean);
-
-            sendResponse({ frameUrl: location.href, messages });
-        };
-
-        browser.runtime.onMessage.addListener(onMessage);
-        ctx.onInvalidated(() => browser.runtime.onMessage.removeListener(onMessage));
     },
 });

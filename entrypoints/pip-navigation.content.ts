@@ -1,4 +1,7 @@
 import { watchPipNavigation } from '../utils/pip-navigation';
+import { getChatFrame } from '../zeta/chat-frame';
+import { MESSAGE_TYPE, isFrameMessage } from '../types/messages';
+import type { FrameMessage } from '../types/messages';
 
 export default defineContentScript({
     matches: ['https://zeta-ai.io/*'],
@@ -8,22 +11,22 @@ export default defineContentScript({
         if (window === window.top || window.name !== 'zeta-mini-pip-page') return;
 
         const sendMove = (url: string) => window.parent.postMessage(
-            { type: 'zeta-mini:pip-navigation-intent', url }, 'https://zeta-ai.io',
+            { type: MESSAGE_TYPE.navigationIntent, url } satisfies FrameMessage, 'https://zeta-ai.io',
         );
         const stopWatching = watchPipNavigation('제타 페이지', sendMove);
         const onFrameReady = (event: MessageEvent) => {
             if (event.origin !== 'https://frame.pingpong.ai') return;
 
-            const frame = document.querySelector<HTMLIFrameElement>('iframe[title="scene"]');
-            if (event.source !== frame?.contentWindow) return;
-            if (event.data?.type === 'zeta-mini:pip-navigation-check') {
-                frame.contentWindow?.postMessage({ type: 'zeta-mini:pip-navigation-enabled' }, event.origin);
-            } else if (event.data?.type === 'zeta-mini:pip-navigation-intent' && typeof event.data.url === 'string') {
+            const frame = getChatFrame();
+            if (event.source !== frame?.contentWindow || !isFrameMessage(event.data)) return;
+            if (event.data.type === MESSAGE_TYPE.navigationCheck) {
+                frame.contentWindow?.postMessage({ type: MESSAGE_TYPE.navigationEnabled } satisfies FrameMessage, event.origin);
+            } else if (event.data.type === MESSAGE_TYPE.navigationIntent) {
                 sendMove(event.data.url);
-            } else if (event.data?.type === 'zeta-mini:pip-plot-profile-intent') {
-                window.parent.postMessage({ type: 'zeta-mini:pip-plot-profile-intent' }, 'https://zeta-ai.io');
-            } else if (event.data?.type === 'zeta-mini:pip-back-intent') {
-                window.parent.postMessage({ type: 'zeta-mini:pip-back-intent' }, 'https://zeta-ai.io');
+            } else if (event.data.type === MESSAGE_TYPE.plotProfileIntent) {
+                window.parent.postMessage({ type: MESSAGE_TYPE.plotProfileIntent } satisfies FrameMessage, 'https://zeta-ai.io');
+            } else if (event.data.type === MESSAGE_TYPE.backIntent) {
+                window.parent.postMessage({ type: MESSAGE_TYPE.backIntent } satisfies FrameMessage, 'https://zeta-ai.io');
             }
         };
         window.addEventListener('message', onFrameReady);
