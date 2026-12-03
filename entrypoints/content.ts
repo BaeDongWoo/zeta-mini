@@ -176,6 +176,7 @@ export default defineContentScript({
                             console.error('[Zeta Mini] 원본 채팅 화면을 찾지 못해 이동하지 않았습니다.');
                             return;
                         }
+                        window.focus();
                         removeOverlay();
                         openedWindow.close();
                         if (isPlotProfile) originalFrame?.contentWindow?.postMessage({ type: 'zeta-mini:open-plot-profile' }, 'https://frame.pingpong.ai');
