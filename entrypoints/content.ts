@@ -71,6 +71,22 @@ export default defineContentScript({
         let pipWindow: Window | null = null;
         let checkingPip = false;
         let switchDialog: HTMLDialogElement | null = null;
+        const restoreKey = 'zeta-mini:restore-room';
+        let unloading = false;
+        let restoreNotice: HTMLElement | null = null;
+        let restoreTimer: number | null = null;
+        const removeRestoreNotice = () => {
+            if (restoreTimer !== null) window.clearInterval(restoreTimer);
+            restoreTimer = null;
+            restoreNotice?.remove();
+            restoreNotice = null;
+        };
+        const clearRestore = () => {
+            try { sessionStorage.removeItem(restoreKey); } catch { /* 복원 정보를 사용할 수 없는 환경 */ }
+            removeRestoreNotice();
+        };
+        const onBeforeUnload = () => { unloading = true; };
+        window.addEventListener('beforeunload', onBeforeUnload);
         const onPipStatusRequest = (message: { type?: string }, _sender: unknown, sendResponse: (response: unknown) => void) => {
             if (message?.type !== 'zeta-mini:check-active-pip') return;
             sendResponse({ active: Boolean(pipWindow && !pipWindow.closed) });
@@ -123,6 +139,8 @@ export default defineContentScript({
                 }
                 pipWindow = openedWindow;
                 const removeOverlay = showMiniOverlay(openedWindow);
+                try { sessionStorage.setItem(restoreKey, roomUrl.pathname); } catch { /* PiP는 복원 없이 계속 사용 */ }
+                removeRestoreNotice();
                 openedWindow.addEventListener('pagehide', removeOverlay, { once: true });
                 const pageFrame = openedWindow.document.createElement('iframe');
                 pageFrame.title = '제타 미니 채팅';
@@ -203,6 +221,7 @@ export default defineContentScript({
                 openedWindow.addEventListener('pagehide', () => {
                     openedWindow?.removeEventListener('message', onNavigationIntent);
                     if (pipWindow === openedWindow) pipWindow = null;
+                    if (!unloading) clearRestore();
                 }, { once: true });
                 openedWindow.document.body.appendChild(pageFrame);
             } catch (error) {
@@ -252,7 +271,7 @@ export default defineContentScript({
             }
         };
 
-        pageButton.addEventListener('click', async () => {
+        const startMiniChat = async () => {
             if (checkingPip || switchDialog || (pipWindow && !pipWindow.closed)) return;
             const roomUrl = new URL(window.location.href);
             if (!/^\/ko\/rooms\/[^/]+\/?$/.test(roomUrl.pathname)) return;
@@ -269,10 +288,54 @@ export default defineContentScript({
             } finally {
                 checkingPip = false;
             }
-        });
+        };
+        pageButton.addEventListener('click', startMiniChat);
+
+        const navigationEntry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+        let savedRoom: string | null = null;
+        try { savedRoom = sessionStorage.getItem(restoreKey); } catch { /* 복원 정보를 읽을 수 없는 환경 */ }
+        if (navigationEntry?.type === 'reload' && savedRoom === window.location.pathname &&
+            /^\/ko\/rooms\/[^/]+\/?$/.test(window.location.pathname)) {
+            const notice = document.createElement('div');
+            const label = document.createElement('span');
+            const countdown = document.createElement('span');
+            const reopen = document.createElement('button');
+            const dismiss = document.createElement('button');
+            restoreNotice = notice;
+            label.textContent = '종료된 미니채팅이 있습니다.';
+            countdown.textContent = '5초';
+            reopen.textContent = '열기';
+            dismiss.textContent = '닫기';
+            reopen.type = 'button';
+            dismiss.type = 'button';
+            Object.assign(notice.style, { position: 'fixed', top: '16px', left: '50%', transform: 'translate(-50%, calc(-100% - 16px))', opacity: '0', transition: 'transform 250ms ease-out, opacity 250ms ease-out', zIndex: '999999', display: 'flex', alignItems: 'center', gap: '12px', boxSizing: 'border-box', width: 'max-content', minHeight: '64px', maxWidth: 'calc(100vw - 32px)', padding: '14px 20px', borderRadius: '12px', background: '#27262f', color: '#fff', fontFamily: 'sans-serif', fontSize: '14px', lineHeight: '1.4', boxShadow: '0 4px 16px #0006' });
+            Object.assign(label.style, { flex: '1 1 auto', minWidth: '0', wordBreak: 'keep-all' });
+            Object.assign(countdown.style, { flexShrink: '0', whiteSpace: 'nowrap' });
+            for (const button of [reopen, dismiss]) Object.assign(button.style, { border: '0', borderRadius: '6px', padding: '7px 10px', cursor: 'pointer', whiteSpace: 'nowrap' });
+            Object.assign(reopen.style, { background: '#8972ba', color: '#fff' });
+            notice.append(label, countdown, reopen, dismiss);
+            reopen.addEventListener('click', () => { clearRestore(); void startMiniChat(); });
+            dismiss.addEventListener('click', clearRestore);
+            document.body.appendChild(notice);
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) notice.style.transition = 'none';
+            requestAnimationFrame(() => {
+                if (!notice.isConnected) return;
+                notice.style.transform = 'translate(-50%, 0)';
+                notice.style.opacity = '1';
+            });
+            const expiresAt = Date.now() + 5000;
+            restoreTimer = window.setInterval(() => {
+                const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+                countdown.textContent = `${remaining}초`;
+                if (remaining === 0) clearRestore();
+            }, 200);
+        } else if (savedRoom) {
+            clearRestore();
+        }
 
         const updateButtonVisibility = (pathname: string) => {
             if (pathname !== window.location.pathname) pipWindow?.close();
+            if (restoreNotice && pathname !== savedRoom) clearRestore();
             if (switchDialog) {
                 if (switchDialog.open) switchDialog.close();
                 switchDialog.remove();
@@ -293,6 +356,8 @@ export default defineContentScript({
         });
         ctx.onInvalidated(() => {
             pipWindow?.close();
+            removeRestoreNotice();
+            window.removeEventListener('beforeunload', onBeforeUnload);
             if (switchDialog?.open) switchDialog.close();
             switchDialog?.remove();
             browser.runtime.onMessage.removeListener(onPipStatusRequest);
