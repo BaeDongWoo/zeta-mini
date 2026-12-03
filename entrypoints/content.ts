@@ -69,6 +69,13 @@ export default defineContentScript({
         pageButton.addEventListener('blur', () => { focused = false; updateTooltip(); });
 
         let pipWindow: Window | null = null;
+        let checkingPip = false;
+        let switchDialog: HTMLDialogElement | null = null;
+        const onPipStatusRequest = (message: { type?: string }, _sender: unknown, sendResponse: (response: unknown) => void) => {
+            if (message?.type !== 'zeta-mini:check-active-pip') return;
+            sendResponse({ active: Boolean(pipWindow && !pipWindow.closed) });
+        };
+        browser.runtime.onMessage.addListener(onPipStatusRequest);
 
         let observedFrame: HTMLIFrameElement | null = null;
         const updateButtonPosition = () => {
@@ -97,10 +104,9 @@ export default defineContentScript({
         window.addEventListener('resize', updateButtonPosition);
         window.addEventListener('scroll', updateButtonPosition, true);
 
-        pageButton.addEventListener('click', async () => {
+        const openMiniChat = async (roomUrl: URL) => {
             if (pipWindow && !pipWindow.closed) return;
-            const roomUrl = new URL(window.location.href);
-            if (!/^\/ko\/rooms\/[^/]+\/?$/.test(roomUrl.pathname)) return;
+            if (window.location.href !== roomUrl.href) return;
 
             const pip = window.documentPictureInPicture;
             if (!pip) {
@@ -202,11 +208,76 @@ export default defineContentScript({
             } catch (error) {
                 openedWindow?.close();
                 console.error('[Zeta Mini] 전체 페이지 PiP 실행 실패', error);
+                window.alert('미니 채팅을 열지 못했어요. 다시 시도해 주세요.');
+            }
+        };
+
+        const showSwitchDialog = (roomUrl: URL) => {
+            const dialog = document.createElement('dialog');
+            switchDialog = dialog;
+            const title = document.createElement('h2');
+            const description = document.createElement('p');
+            const actions = document.createElement('div');
+            const cancel = document.createElement('button');
+            const confirm = document.createElement('button');
+            title.textContent = '기존 미니 채팅을 종료할까요?';
+            description.textContent = '새 미니 채팅을 열면 기존 미니 채팅이 종료돼요.';
+            cancel.textContent = '취소';
+            confirm.textContent = '확인';
+            cancel.type = 'button';
+            confirm.type = 'button';
+            Object.assign(dialog.style, { position: 'fixed', inset: '0', margin: 'auto', width: 'max-content', maxWidth: 'calc(100% - 48px)', maxHeight: 'calc(100% - 48px)', boxSizing: 'border-box', border: '1px solid #686475', borderRadius: '16px', padding: '20px', background: '#27262f', color: '#fff', fontFamily: 'sans-serif' });
+            Object.assign(actions.style, { display: 'flex', justifyContent: 'flex-end', gap: '8px' });
+            for (const button of [cancel, confirm]) Object.assign(button.style, { padding: '8px 16px', border: '0', borderRadius: '8px', cursor: 'pointer' });
+            Object.assign(confirm.style, { background: '#8972ba', color: '#fff' });
+            actions.append(cancel, confirm);
+            dialog.append(title, description, actions);
+            const dismiss = () => {
+                if (dialog.open) dialog.close();
+                dialog.remove();
+                if (switchDialog === dialog) switchDialog = null;
+            };
+            cancel.addEventListener('click', dismiss);
+            dialog.addEventListener('cancel', (event) => { event.preventDefault(); dismiss(); });
+            confirm.addEventListener('click', () => {
+                dismiss();
+                void openMiniChat(roomUrl);
+            });
+            document.body.appendChild(dialog);
+            try {
+                dialog.showModal();
+            } catch (error) {
+                dismiss();
+                console.error('[Zeta Mini] 전환 확인창을 표시하지 못했습니다.', error);
+            }
+        };
+
+        pageButton.addEventListener('click', async () => {
+            if (checkingPip || switchDialog || (pipWindow && !pipWindow.closed)) return;
+            const roomUrl = new URL(window.location.href);
+            if (!/^\/ko\/rooms\/[^/]+\/?$/.test(roomUrl.pathname)) return;
+            checkingPip = true;
+            try {
+                const status = await browser.runtime.sendMessage({ type: 'zeta-mini:find-active-pip' });
+                if (window.location.href !== roomUrl.href) return;
+                if (!status || typeof status.hasActive !== 'boolean') throw new Error('PiP 상태를 확인하지 못했습니다.');
+                if (status.hasActive) showSwitchDialog(roomUrl);
+                else await openMiniChat(roomUrl);
+            } catch (error) {
+                console.error('[Zeta Mini] 미니 채팅 상태 확인 실패', error);
+                window.alert('열려 있는 미니 채팅을 확인하지 못했어요. 다시 시도해 주세요.');
+            } finally {
+                checkingPip = false;
             }
         });
 
         const updateButtonVisibility = (pathname: string) => {
             if (pathname !== window.location.pathname) pipWindow?.close();
+            if (switchDialog) {
+                if (switchDialog.open) switchDialog.close();
+                switchDialog.remove();
+                switchDialog = null;
+            }
 
             const isChatRoom = /^\/ko\/rooms\/[^/]+\/?$/.test(pathname);
             if (isChatRoom && !pageButton.isConnected) {
@@ -222,6 +293,9 @@ export default defineContentScript({
         });
         ctx.onInvalidated(() => {
             pipWindow?.close();
+            if (switchDialog?.open) switchDialog.close();
+            switchDialog?.remove();
+            browser.runtime.onMessage.removeListener(onPipStatusRequest);
             frameObserver.disconnect();
             frameMutationObserver.disconnect();
             window.removeEventListener('resize', updateButtonPosition);
