@@ -11,9 +11,7 @@ const PopupPage = () => {
     return (
         <main className="px-[15px] pt-[18px] pb-[19px]">
             <header className="flex items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#32323c] text-white">
-                    <PipIcon />
-                </div>
+                <img src="/icon/128.png" alt="" className="h-12 w-12 shrink-0 rounded-[14px]" />
                 <div className="min-w-0 flex-1">
                     <h1 className="m-0 text-[29px] leading-[1.1] font-bold tracking-[-0.04em]">Zeta Mini</h1>
                     <p className="mt-1 mb-0 text-[13px] leading-none text-[#92929c]">Chrome Extension</p>
