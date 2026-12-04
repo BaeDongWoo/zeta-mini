@@ -25,7 +25,7 @@ const MiniOverlay = ({ onClose }: MiniOverlayProps) => {
         >
             <div
                 aria-hidden="true"
-                className="relative mx-auto mb-5 box-border h-[57px] w-[78px] rounded-[9px] border-4 border-solid border-[#c5b3e9] after:absolute after:-right-[9px] after:-bottom-1.5 after:h-[30px] after:w-[42px] after:rounded-[5px] after:bg-[#9f8bc8] after:content-['']"
+                className="relative mx-auto mb-5 box-border h-[57px] w-[78px] rounded-[9px] border-4 border-solid border-[#7c67ff] after:absolute after:-right-[9px] after:-bottom-1.5 after:h-[30px] after:w-[42px] after:rounded-[5px] after:bg-[#6728ff] after:content-['']"
             />
             <h2
                 id="zeta-mini-title"
@@ -42,7 +42,7 @@ const MiniOverlay = ({ onClose }: MiniOverlayProps) => {
             <button
                 type="button"
                 onClick={onClose}
-                className="flex min-h-14 w-full cursor-pointer items-center justify-center rounded-[13px] border-0 bg-[#8974b7] p-3 text-xl leading-[1.3] font-bold text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#d8c9f4] max-[480px]:text-[17px]"
+                className="flex min-h-14 w-full cursor-pointer items-center justify-center rounded-[13px] border-0 bg-[#6728ff] p-3 text-xl leading-[1.3] font-bold text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#7c67ff] max-[480px]:text-[17px]"
             >
                 미니 채팅 종료 및 돌아가기
             </button>
@@ -50,7 +50,7 @@ const MiniOverlay = ({ onClose }: MiniOverlayProps) => {
                 href="https://zeta-ai.io/ko"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3.5 flex min-h-14 w-full cursor-pointer items-center justify-center rounded-[13px] border-2 border-solid border-[#666475] bg-[#373743] p-3 text-xl leading-[1.3] font-bold text-white no-underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#d8c9f4] max-[480px]:text-[17px]"
+                className="mt-3.5 flex min-h-14 w-full cursor-pointer items-center justify-center rounded-[13px] border-2 border-solid border-[#666475] bg-[#373743] p-3 text-xl leading-[1.3] font-bold text-white no-underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#7c67ff] max-[480px]:text-[17px]"
             >
                 다른 캐릭터 탐색하기
             </a>
