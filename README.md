@@ -19,13 +19,10 @@ Document Picture-in-Picture API를 활용해 제타의 채팅 화면을 독립�
 
 <img width="1701" height="945" alt="image" src="https://github.com/user-attachments/assets/d3d602f5-7846-45a5-a5bf-9c737947732a" />
 
-<!-- 데모 영상 링크 삽입 -->
-
 ## 설치 및 실행
 
 ### Chrome 확장 프로그램 설치
-
-<!-- 설치용 ZIP 릴리스 후 다운로드 링크 추가 -->
+[![ZIP 파일 다운로드](https://img.shields.io/badge/ZIP_파일_다운로드-6928EC?style=for-the-badge)](https://github.com/BaeDongWoo/zeta-mini/releases/download/v1.0.0/zeta-mini-0.0.0-chrome.zip)
 
 설치용 ZIP 파일을 준비한 경우 다음 순서로 설치할 수 있습니다.
 
@@ -98,7 +95,7 @@ Navigation API로 미니 채팅 내부의 이동을 감지하고, 취소 가능�
 
 ## zip파일 생성
 
-제출용 ZIP 파일은 다음 명령으로 생성할 수 있습니다.
+ZIP 파일은 다음 명령으로 생성할 수 있습니다.
 
 ```bash
 npm run zip
