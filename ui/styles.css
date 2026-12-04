@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+@keyframes restore-toast-enter {
+    from { transform: translate(-50%, calc(-100% - 16px)); opacity: 0; }
+    to { transform: translate(-50%, 0); opacity: 1; }
+}

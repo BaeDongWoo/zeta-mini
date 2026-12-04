@@ -1,3 +1,5 @@
+import { isRoomBookmarksNavigation } from '../zeta/navigation';
+
 type NavigationEventTarget = EventTarget;
 type PipNavigateEvent = Event & {
     destination?: { url?: string };
@@ -16,6 +18,8 @@ export function watchPipNavigation(
         console.info(`[Zeta Mini] ${frame}: Navigation API를 사용할 수 없습니다.`);
         return () => {};
     }
+
+    const roomPath = frame === '제타 페이지' ? location.pathname : '';
 
     const onNavigate = (event: Event) => {
         const navigationEvent = event as PipNavigateEvent;
@@ -42,6 +46,10 @@ export function watchPipNavigation(
         }
         if (destination.origin !== 'https://zeta-ai.io' || destination.username || destination.password || destination.href === location.href) {
             logResult('확인창 대상 아님', destination.origin);
+            return;
+        }
+        if (isRoomBookmarksNavigation(roomPath, new URL(location.href), destination)) {
+            logResult('현재 채팅방 책갈피 이동 허용', destination.origin);
             return;
         }
         if (!event.cancelable) {
