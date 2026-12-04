@@ -1,5 +1,4 @@
 <img src="public/icon/128.png" alt="Zeta Mini 아이콘" width="80" align="left"/>
-
 # Zeta Mini
 
 **작은 창, 끊김 없는 대화.**
@@ -18,7 +17,7 @@ Document Picture-in-Picture API를 활용해 제타의 채팅 화면을 독립�
 
 ## 미리보기
 
-<!-- 실제 Zeta Mini 실행 화면 이미지 삽입 -->
+<img width="1701" height="945" alt="image" src="https://github.com/user-attachments/assets/d3d602f5-7846-45a5-a5bf-9c737947732a" />
 
 <!-- 데모 영상 링크 삽입 -->
 
