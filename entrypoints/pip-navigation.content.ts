@@ -24,7 +24,8 @@ export default defineContentScript({
             const isLeavingRoom = leaveConfirmedAt > 0 && Date.now() - leaveConfirmedAt < 10000 &&
                 destination.origin === location.origin && /^\/ko\/rooms\/?$/.test(destination.pathname);
             const isRestartingRoom = restartConfirmedAt > 0 && Date.now() - restartConfirmedAt < 10000 &&
-                destination.origin === location.origin && /^\/ko\/rooms\/[^/]+\/?$/.test(destination.pathname) &&
+                destination.origin === location.origin && !destination.username && !destination.password &&
+                /^\/ko\/rooms\/[^/]+\/?$/.test(destination.pathname) &&
                 destination.pathname.replace(/\/$/, '') !== initialRoomPath;
             leaveConfirmedAt = 0;
             restartConfirmedAt = 0;

@@ -10,14 +10,12 @@ interface PipPageOptions {
     roomUrl: URL;
     isCurrent: () => boolean;
     removeOverlay: () => void;
-    onRoomChange: (room: URL) => void;
-    onExternalNavigation: () => void;
+    clearRestore: () => void;
     showConfirmation: ShowConfirmation;
 }
 
-const mountPipPage = ({ pipWindow, pageFrame, roomUrl, isCurrent, removeOverlay, onRoomChange, onExternalNavigation, showConfirmation }: PipPageOptions): (() => void) => {
+const mountPipPage = ({ pipWindow, pageFrame, roomUrl, isCurrent, removeOverlay, clearRestore, showConfirmation }: PipPageOptions): (() => void) => {
     let dismissDialog: (() => void) | null = null;
-    let currentRoom = roomUrl;
     const dismiss = () => { dismissDialog?.(); dismissDialog = null; };
     const onNavigationIntent = (event: MessageEvent) => {
         if (event.origin !== 'https://zeta-ai.io' || event.source !== pageFrame.contentWindow || dismissDialog || !isFrameMessage(event.data)) return;
@@ -31,14 +29,7 @@ const mountPipPage = ({ pipWindow, pageFrame, roomUrl, isCurrent, removeOverlay,
             try { destination = new URL(event.data.url); } catch { return; }
             if (destination.origin !== 'https://zeta-ai.io' || destination.username || destination.password) return;
             if (isLeave && !/^\/ko\/rooms\/?$/.test(destination.pathname)) return;
-            if (isRestart && (!/^\/ko\/rooms\/[^/]+\/?$/.test(destination.pathname) || destination.pathname === currentRoom.pathname)) return;
-        }
-        if (isRestart && destination) {
-            if (pipWindow.closed || !isCurrent() || window.location.pathname !== roomUrl.pathname) return;
-            currentRoom = destination;
-            onRoomChange(destination);
-            pageFrame.src = destination.href;
-            return;
+            if (isRestart && (!/^\/ko\/rooms\/[^/]+\/?$/.test(destination.pathname) || destination.pathname.replace(/\/$/, '') === roomUrl.pathname.replace(/\/$/, ''))) return;
         }
         const navigate = () => {
             dismiss();
@@ -49,15 +40,15 @@ const mountPipPage = ({ pipWindow, pageFrame, roomUrl, isCurrent, removeOverlay,
                 return;
             }
             window.focus();
-            onExternalNavigation();
+            if (isRestart) clearRestore();
             removeOverlay();
             pipWindow.close();
-            if ((isPlotProfile || isBack) && currentRoom.pathname !== roomUrl.pathname) window.location.assign(currentRoom.href);
+            if (isRestart) window.location.reload();
             else if (isPlotProfile) originalFrame?.contentWindow?.postMessage({ type: MESSAGE_TYPE.openPlotProfile } satisfies FrameMessage, 'https://frame.pingpong.ai');
             else if (isBack) originalFrame?.contentWindow?.postMessage({ type: MESSAGE_TYPE.goBack } satisfies FrameMessage, 'https://frame.pingpong.ai');
             else if (destination) window.location.assign(destination.href);
         };
-        if (isLeave) { navigate(); return; }
+        if (isLeave || isRestart) { navigate(); return; }
         try { dismissDialog = showConfirmation(pipWindow.document, dismiss, navigate); }
         catch { console.error('[Zeta Mini] 이동 확인창을 표시하지 못했습니다.'); }
     };

@@ -47,16 +47,13 @@ const useMiniChat = (pathname: string) => {
             const pageFrame = pageFrameRef.current;
             if (!pageFrame) throw new Error('PiP 채팅 화면을 생성하지 못했습니다.');
             const removeOverlay = () => { if (!disposed.current) setOverlayWindow(null); };
-            let currentRoom = roomUrl;
-            let externalNavigation = false;
             const disposePage = mountPipPage({
                 pipWindow: currentWindow,
                 pageFrame,
                 roomUrl,
                 isCurrent: () => pipWindow.current === currentWindow,
                 removeOverlay,
-                onRoomChange: (room) => { currentRoom = room; },
-                onExternalNavigation: () => { externalNavigation = true; },
+                clearRestore,
                 showConfirmation: (target, onCancel, onConfirm) => mountUi(target,
                     <ConfirmDialog title="미니 채팅을 종료할까요?" description="다른 페이지로 이동하면 미니 채팅이 종료돼요." cancelLabel="계속 대화하기" confirmLabel="이동하기" onCancel={onCancel} onConfirm={onConfirm} />,
                 ).remove,
@@ -68,9 +65,6 @@ const useMiniChat = (pathname: string) => {
                     pipWindow.current = null;
                     removeOverlay();
                     if (!unloading.current) clearRestore();
-                    if (!unloading.current && !externalNavigation && window.location.pathname === roomUrl.pathname && currentRoom.pathname !== roomUrl.pathname) {
-                        window.location.assign(currentRoom.href);
-                    }
                 }
             }, { once: true });
         } catch (error) {
