@@ -24,6 +24,7 @@ Zeta Mini는 스캐터랩 Product Engineer 채용 사전과제를
 - WXT
 - React
 - TypeScript
+- Tailwind CSS
 - Vite (WXT 내장)
 - Chrome Extension Manifest V3
 
@@ -106,6 +107,9 @@ Notion의 최신 내용을 확인한다.
 - 기존 코드와 공통 로직을 우선적으로 재사용한다.
 - 실제 필요성이 확인되지 않은 추상화 및 파일 분리를 지양한다.
 - 미래에 필요할 가능성만으로 기능이나 구조를 추가하지 않는다.
+- 확장 프로그램 UI는 기능별 React 컴포넌트와 Tailwind CSS로 작성하고, 호스트 페이지와 스타일을 격리한다.
+- React 컴포넌트와 함수는 `const` 화살표 함수로 선언하고 파일 끝에서 named export한다.
+- 컴포넌트 props 등 객체 형태는 `interface`를 우선하고, 유니언 등 필요한 경우 `type`을 사용한다.
 - 파일의 개수보다 책임, 응집도 및 유지보수성을 우선한다.
 - 의존 관계와 폴더 구조는 기술 검증 이후 확정한다.
 
